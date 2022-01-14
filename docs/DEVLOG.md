@@ -9,3 +9,6 @@
 ## v0.6.0 — 2020-07-25
 - capture Read class-file headers to compute base and highest bundled versions implementation notes in DEVLOG
 
+## v0.8.0 — 2022-01-14
+- summarize Detect class entries whose major version exceeds the target release implementation notes in DEVLOG
+
