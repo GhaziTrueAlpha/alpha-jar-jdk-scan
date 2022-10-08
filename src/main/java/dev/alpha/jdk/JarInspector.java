@@ -102,7 +102,11 @@ public final class JarInspector {
                 }
                 info.baseMaxMajor = Math.max(info.baseMaxMajor, ref.major);
                 info.maxClassMajor = Math.max(info.maxClassMajor, ref.major);
+                if (ref.major > targetMajor) {
+                    info.offending.add(ref);
+                }
             }
+            info.compatible = info.offending.isEmpty();
         } catch (IOException | SecurityException exc) {
             info.compatible = false;
             info.error = exc.getClass().getSimpleName() + ": " + exc.getMessage();
