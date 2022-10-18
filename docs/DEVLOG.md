@@ -12,3 +12,6 @@
 ## v0.8.0 — 2022-01-14
 - summarize Detect class entries whose major version exceeds the target release implementation notes in DEVLOG
 
+## v0.10.0 — 2022-10-18
+- polish Render text and JSON scan reports with per-archive summaries implementation notes in DEVLOG
+
