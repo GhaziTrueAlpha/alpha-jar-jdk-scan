@@ -15,3 +15,6 @@
 ## v0.10.0 — 2022-10-18
 - polish Render text and JSON scan reports with per-archive summaries implementation notes in DEVLOG
 
+## v0.12.0 — 2023-09-02
+- record Wire recursive JAR discovery, target options, JSON mode, and exit codes implementation notes in DEVLOG
+
