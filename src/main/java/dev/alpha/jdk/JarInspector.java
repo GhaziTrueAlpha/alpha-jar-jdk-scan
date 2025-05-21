@@ -6,6 +6,7 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Enumeration;
 import java.util.List;
+import java.util.Locale;
 import java.util.jar.Attributes;
 import java.util.jar.JarEntry;
 import java.util.jar.JarFile;
@@ -74,8 +75,31 @@ public final class JarInspector {
         return new ClassRef(name, major, minor);
     }
 
+    private static int versionedRelease(String name) {
+        if (!name.startsWith(VERSION_PREFIX)) {
+            return -1;
+        }
+        int slash = name.indexOf('/', VERSION_PREFIX.length());
+        if (slash < 0) {
+            return -1;
+        }
+        String digits = name.substring(VERSION_PREFIX.length(), slash);
+        if (digits.isEmpty() || digits.length() > 3) {
+            return -1;
+        }
+        for (int i = 0; i < digits.length(); i++) {
+            if (!Character.isDigit(digits.charAt(i))) {
+                return -1;
+            }
+        }
+        return Integer.parseInt(digits);
+    }
+
+    private static final String VERSION_PREFIX = "META-INF/versions/";
+
     public static JarInfo inspect(Path path, int targetMajor) {
         JarInfo info = new JarInfo(path);
+        int targetFeature = ClassVersion.feature(targetMajor);
         try (JarFile jar = new JarFile(path.toFile())) {
             Manifest manifest = jar.getManifest();
             if (manifest != null) {
@@ -96,11 +120,21 @@ public final class JarInspector {
                 if (name.equals("module-info.class") || name.endsWith("/module-info.class")) {
                     info.hasModuleInfo = true;
                 }
+                int versioned = versionedRelease(name);
+                if (versioned > 0 && !info.multiRelease) {
+                    continue;
+                }
+                if (versioned > 0 && versioned > targetFeature) {
+                    info.ignoredVersioned++;
+                    continue;
+                }
                 ClassRef ref = readClassRef(jar, entry, name);
                 if (ref == null) {
                     continue;
                 }
-                info.baseMaxMajor = Math.max(info.baseMaxMajor, ref.major);
+                if (versioned < 0) {
+                    info.baseMaxMajor = Math.max(info.baseMaxMajor, ref.major);
+                }
                 info.maxClassMajor = Math.max(info.maxClassMajor, ref.major);
                 if (ref.major > targetMajor) {
                     info.offending.add(ref);
