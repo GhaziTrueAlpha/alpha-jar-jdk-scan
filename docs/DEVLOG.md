@@ -18,3 +18,6 @@
 ## v0.12.0 — 2023-09-02
 - record Wire recursive JAR discovery, target options, JSON mode, and exit codes implementation notes in DEVLOG
 
+## v0.15.0 — 2025-05-26
+- summarize Detect preview bytecode and truncated class headers with allow-preview mode implementation notes...
+
