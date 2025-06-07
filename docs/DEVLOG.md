@@ -21,3 +21,6 @@
 ## v0.15.0 — 2025-05-26
 - summarize Detect preview bytecode and truncated class headers with allow-preview mode implementation notes...
 
+## v0.16.0 — 2025-06-07
+- polish Detect preview bytecode and truncated class headers with allow-preview mode implementation notes in...
+
