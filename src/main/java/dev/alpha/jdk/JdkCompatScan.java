@@ -89,9 +89,9 @@ public final class JdkCompatScan {
         int targetMajor = ClassVersion.major(targetFeature);
         List<JarInspector.JarInfo> results = new ArrayList<>();
         for (Path jar : jars) {
-            results.add(JarInspector.inspect(jar, targetMajor));
+            results.add(JarInspector.inspect(jar, targetMajor, allowPreview));
         }
-        ScanReport report = new ScanReport(targetFeature, results);
+        ScanReport report = new ScanReport(targetFeature, allowPreview, results);
         out.println(json ? report.renderJson() : report.renderText(targetMajor));
         return report.allCompatible() ? 0 : 1;
     }

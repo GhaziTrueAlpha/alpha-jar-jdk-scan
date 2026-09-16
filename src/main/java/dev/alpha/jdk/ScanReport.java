@@ -4,10 +4,12 @@ import java.util.List;
 
 public final class ScanReport {
     public final int targetFeature;
+    public final boolean allowPreview;
     public final List<JarInspector.JarInfo> jars;
 
-    public ScanReport(int targetFeature, List<JarInspector.JarInfo> jars) {
+    public ScanReport(int targetFeature, boolean allowPreview, List<JarInspector.JarInfo> jars) {
         this.targetFeature = targetFeature;
+        this.allowPreview = allowPreview;
         this.jars = jars;
     }
 
@@ -43,6 +45,9 @@ public final class ScanReport {
     public String renderText(int targetMajor) {
         StringBuilder out = new StringBuilder();
         out.append("Target: ").append(ClassVersion.javaName(targetMajor)).append(" (major ").append(targetMajor).append(")");
+        if (allowPreview) {
+            out.append(" [preview bytecode allowed]");
+        }
         out.append('\n');
         for (JarInspector.JarInfo jar : jars) {
             out.append(jar.path).append(": ").append(jar.compatible ? "OK" : jar.error.isEmpty() ? "INCOMPATIBLE" : "ERROR").append('\n');
@@ -69,7 +74,7 @@ public final class ScanReport {
             }
             if (!jar.previewClasses.isEmpty()) {
                 out.append("  preview classes: ").append(jar.previewClasses.size()).
-                        append(" (need --allow-preview)").append('\n');
+                        append(allowPreview ? " (allowed)" : " (need --allow-preview)").append('\n');
             }
         }
         out.append("Summary: ").append(compatibleCount()).append(" compatible, ")
@@ -80,7 +85,7 @@ public final class ScanReport {
 
     public String renderJson() {
         StringBuilder out = new StringBuilder();
-        out.append("{\n  \"targetFeature\": ").append(targetFeature).append(",\n  \"allCompatible\": ").append(allCompatible()).append(",\n  \"summary\": {\"compatible\": ").append(compatibleCount()).append(", \"incompatible\": ").append(jars.size() - compatibleCount() - errorCount()).append(", \"errors\": ").append(errorCount()).append("},\n  \"jars\": [\n");
+        out.append("{\n  \"targetFeature\": ").append(targetFeature).append(",\n  \"allowPreview\": ").append(allowPreview).append(",\n  \"allCompatible\": ").append(allCompatible()).append(",\n  \"summary\": {\"compatible\": ").append(compatibleCount()).append(", \"incompatible\": ").append(jars.size() - compatibleCount() - errorCount()).append(", \"errors\": ").append(errorCount()).append("},\n  \"jars\": [\n");
         for (int i = 0; i < jars.size(); i++) {
             JarInspector.JarInfo jar = jars.get(i);
             out.append("    {\"path\": \"").append(json(jar.path.toString())).append("\", \"compatible\": ").append(jar.compatible)

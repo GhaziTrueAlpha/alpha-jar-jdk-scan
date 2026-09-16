@@ -97,7 +97,7 @@ public final class JarInspector {
 
     private static final String VERSION_PREFIX = "META-INF/versions/";
 
-    public static JarInfo inspect(Path path, int targetMajor) {
+    public static JarInfo inspect(Path path, int targetMajor, boolean allowPreview) {
         JarInfo info = new JarInfo(path);
         int targetFeature = ClassVersion.feature(targetMajor);
         try (JarFile jar = new JarFile(path.toFile())) {
@@ -130,6 +130,7 @@ public final class JarInspector {
                 }
                 ClassRef ref = readClassRef(jar, entry, name);
                 if (ref == null) {
+                    info.corruptClasses.add(name);
                     continue;
                 }
                 if (versioned < 0) {
@@ -138,9 +139,12 @@ public final class JarInspector {
                 info.maxClassMajor = Math.max(info.maxClassMajor, ref.major);
                 if (ref.major > targetMajor) {
                     info.offending.add(ref);
+                } else if (ref.isPreview()) {
+                    info.previewClasses.add(name);
                 }
             }
-            info.compatible = info.offending.isEmpty();
+            info.compatible = info.offending.isEmpty() && info.corruptClasses.isEmpty()
+                    && (allowPreview || info.previewClasses.isEmpty());
         } catch (IOException | SecurityException exc) {
             info.compatible = false;
             info.error = exc.getClass().getSimpleName() + ": " + exc.getMessage();
