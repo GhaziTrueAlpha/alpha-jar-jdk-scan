@@ -24,3 +24,6 @@
 ## v0.16.0 — 2025-06-07
 - polish Detect preview bytecode and truncated class headers with allow-preview mode implementation notes in...
 
+## v0.18.0 — 2026-09-22
+- expand Add self-contained JAR fixture tests for compatibility, preview, and corrupt entries implementation...
+
