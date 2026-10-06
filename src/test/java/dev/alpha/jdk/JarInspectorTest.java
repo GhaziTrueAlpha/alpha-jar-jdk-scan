@@ -1,0 +1,129 @@
+package dev.alpha.jdk;
+
+import java.io.ByteArrayOutputStream;
+import java.io.IOException;
+import java.io.PrintStream;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.Comparator;
+import java.util.LinkedHashMap;
+import java.util.Map;
+import java.util.jar.Attributes;
+import java.util.jar.JarEntry;
+import java.util.jar.JarOutputStream;
+import java.util.jar.Manifest;
+import java.util.stream.Stream;
+
+public final class JarInspectorTest {
+    private JarInspectorTest() {
+    }
+
+    public static void main(String[] args) throws Exception {
+        testClassVersionNames();
+        Path dir = Files.createTempDirectory("jar-jdk-test-");
+        try {
+            testCompatibleAndIncompatible(dir);
+            testPreviewRequiresFlag(dir);
+            testCorruptClassAndNonJar(dir);
+        } finally {
+            deleteTree(dir);
+        }
+        System.out.println("JarInspectorTest: all checks passed");
+    }
+
+    static byte[] clazz(int major, int minor) {
+        return new byte[] {
+            (byte) 0xCA, (byte) 0xFE, (byte) 0xBA, (byte) 0xBE,
+            (byte) (minor >>> 8), (byte) minor, (byte) (major >>> 8), (byte) major
+        };
+    }
+
+    static Path writeJar(Path dir, String name, Map<String, byte[]> entries, Map<String, String> manifestAttrs) throws IOException {
+        Path path = dir.resolve(name);
+        Manifest manifest = null;
+        if (manifestAttrs != null) {
+            manifest = new Manifest();
+            manifest.getMainAttributes().put(Attributes.Name.MANIFEST_VERSION, "1.0");
+            for (Map.Entry<String, String> item : manifestAttrs.entrySet()) {
+                manifest.getMainAttributes().putValue(item.getKey(), item.getValue());
+            }
+        }
+        try (JarOutputStream out = manifest == null
+                ? new JarOutputStream(Files.newOutputStream(path))
+                : new JarOutputStream(Files.newOutputStream(path), manifest)) {
+            for (Map.Entry<String, byte[]> item : entries.entrySet()) {
+                out.putNextEntry(new JarEntry(item.getKey()));
+                out.write(item.getValue());
+                out.closeEntry();
+            }
+        }
+        return path;
+    }
+
+    static void check(boolean condition, String message) {
+        if (!condition) {
+            throw new AssertionError(message);
+        }
+    }
+
+    static void deleteTree(Path dir) throws IOException {
+        try (Stream<Path> stream = Files.walk(dir)) {
+            stream.sorted(Comparator.reverseOrder()).forEach(path -> {
+                try {
+                    Files.delete(path);
+                } catch (IOException exc) {
+                    throw new RuntimeException(exc);
+                }
+            });
+        }
+    }
+
+    static void testClassVersionNames() {
+        check("Java 1.1".equals(ClassVersion.javaName(45)), "major 45 maps to Java 1.1");
+        check("Java 5".equals(ClassVersion.javaName(49)), "major 49 maps to Java 5");
+        check("Java 8".equals(ClassVersion.javaName(52)), "major 52 maps to Java 8");
+        check("Java 17".equals(ClassVersion.javaName(61)), "major 61 maps to Java 17");
+        check(ClassVersion.major(17) == 61, "feature 17 maps to major 61");
+    }
+
+    static void testCompatibleAndIncompatible(Path dir) throws IOException {
+        Map<String, byte[]> goodEntries = new LinkedHashMap<>();
+        goodEntries.put("module-info.class", clazz(61, 0));
+        goodEntries.put("com/example/App.class", clazz(61, 0));
+        Path goodJar = writeJar(dir, "good.jar", goodEntries, Map.of("Automatic-Module-Name", "com.example.app"));
+        JarInspector.JarInfo good = JarInspector.inspect(goodJar, 61, false);
+        check(good.compatible, "JDK 17 class should pass target 17");
+        check(good.baseMaxMajor == 61, "base max major should be 61");
+        check(good.hasModuleInfo, "module-info should be detected");
+        check("com.example.app".equals(good.automaticModule), "automatic module name should be parsed");
+        Map<String, byte[]> badEntries = new LinkedHashMap<>();
+        badEntries.put("com/example/New.class", clazz(65, 0));
+        Path badJar = writeJar(dir, "bad.jar", badEntries, null);
+        JarInspector.JarInfo bad = JarInspector.inspect(badJar, 61, false);
+        check(!bad.compatible && bad.offending.size() == 1 && bad.baseMaxMajor == 65, "JDK 21 class must fail target 17");
+        check(JarInspector.inspect(badJar, 65, false).compatible, "JDK 21 class should pass target 21");
+    }
+
+    static void testPreviewRequiresFlag(Path dir) throws IOException {
+        Map<String, byte[]> entries = new LinkedHashMap<>();
+        entries.put("com/example/Preview.class", clazz(61, 0xFFFF));
+        Path jar = writeJar(dir, "preview.jar", entries, null);
+        JarInspector.JarInfo blocked = JarInspector.inspect(jar, 61, false);
+        check(!blocked.compatible && blocked.offending.isEmpty() && blocked.previewClasses.size() == 1, "preview class must fail without flag");
+        JarInspector.JarInfo allowed = JarInspector.inspect(jar, 61, true);
+        check(allowed.compatible && allowed.previewClasses.size() == 1, "preview class should pass with allowPreview");
+    }
+
+    static void testCorruptClassAndNonJar(Path dir) throws IOException {
+        Map<String, byte[]> entries = new LinkedHashMap<>();
+        entries.put("com/example/Broken.class", new byte[] {1, 2, 3});
+        entries.put("com/example/App.class", clazz(61, 0));
+        Path jar = writeJar(dir, "corrupt.jar", entries, null);
+        JarInspector.JarInfo info = JarInspector.inspect(jar, 61, false);
+        check(!info.compatible && info.offending.isEmpty() && info.corruptClasses.contains("com/example/Broken.class"), "truncated class header must be flagged");
+        Path notJar = dir.resolve("notes.jar");
+        Files.writeString(notJar, "not a zip");
+        JarInspector.JarInfo broken = JarInspector.inspect(notJar, 61, false);
+        check(!broken.compatible && !broken.error.isEmpty(), "non-zip archive must report an error");
+    }
+}
