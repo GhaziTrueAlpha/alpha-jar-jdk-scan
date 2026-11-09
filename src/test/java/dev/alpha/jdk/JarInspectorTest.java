@@ -25,6 +25,8 @@ public final class JarInspectorTest {
             testCompatibleAndIncompatible(dir);
             testPreviewRequiresFlag(dir);
             testCorruptClassAndNonJar(dir);
+            testMultiReleaseFiltering(dir);
+            testJsonEscaping();
         } finally {
             deleteTree(dir);
         }
@@ -125,5 +127,26 @@ public final class JarInspectorTest {
         Files.writeString(notJar, "not a zip");
         JarInspector.JarInfo broken = JarInspector.inspect(notJar, 61, false);
         check(!broken.compatible && !broken.error.isEmpty(), "non-zip archive must report an error");
+    }
+
+    static void testMultiReleaseFiltering(Path dir) throws IOException {
+        Map<String, byte[]> entries = new LinkedHashMap<>();
+        entries.put("com/example/Base.class", clazz(52, 0));
+        entries.put("META-INF/versions/21/com/example/New.class", clazz(65, 0));
+        Path jar = writeJar(dir, "multi.jar", entries, Map.of("Multi-Release", "true"));
+        JarInspector.JarInfo target17 = JarInspector.inspect(jar, 61, false);
+        check(target17.compatible && target17.baseMaxMajor == 52 && target17.ignoredVersioned == 1 && target17.maxClassMajor == 52, "versioned 21 entry should be ignored on target 17");
+        JarInspector.JarInfo target21 = JarInspector.inspect(jar, 65, false);
+        check(target21.compatible && target21.ignoredVersioned == 0 && target21.maxClassMajor == 65, "versioned 21 entry should be used on target 21");
+        Map<String, byte[]> badEntries = new LinkedHashMap<>();
+        badEntries.put("META-INF/versions/17/com/example/Bad.class", clazz(65, 0));
+        Path badJar = writeJar(dir, "multi-bad.jar", badEntries, Map.of("Multi-Release", "true"));
+        JarInspector.JarInfo bad = JarInspector.inspect(badJar, 61, false);
+        check(!bad.compatible && bad.offending.size() == 1, "active versioned class exceeding target must fail");
+    }
+
+    static void testJsonEscaping() {
+        String raw = "a\"b\\c\n";
+        check("a\\\"b\\\\c\\n".equals(ScanReport.json(raw)), "JSON escape must handle quotes, backslash, newline");
     }
 }
