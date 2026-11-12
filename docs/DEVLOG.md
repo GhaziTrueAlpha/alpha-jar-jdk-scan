@@ -27,3 +27,6 @@
 ## v0.18.0 — 2026-09-22
 - expand Add self-contained JAR fixture tests for compatibility, preview, and corrupt entries implementation...
 
+## v0.21.0 — 2026-11-12
+- capture Finalize allow-preview CLI wiring and end-to-end scanner exit-code tests implementation notes in...
+
