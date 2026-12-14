@@ -27,6 +27,7 @@ public final class JarInspectorTest {
             testCorruptClassAndNonJar(dir);
             testMultiReleaseFiltering(dir);
             testJsonEscaping();
+            testCli(dir);
         } finally {
             deleteTree(dir);
         }
@@ -148,5 +149,52 @@ public final class JarInspectorTest {
     static void testJsonEscaping() {
         String raw = "a\"b\\c\n";
         check("a\\\"b\\\\c\\n".equals(ScanReport.json(raw)), "JSON escape must handle quotes, backslash, newline");
+    }
+
+    static void testCli(Path dir) throws IOException {
+        Path goodDir = Files.createDirectory(dir.resolve("goodlibs"));
+        Path mixedDir = Files.createDirectory(dir.resolve("mixedlibs"));
+        Path previewDir = Files.createDirectory(dir.resolve("previewlibs"));
+        Map<String, byte[]> good = new LinkedHashMap<>();
+        good.put("com/example/App.class", clazz(61, 0));
+        writeJar(goodDir, "ok.jar", good, null);
+        Map<String, byte[]> bad = new LinkedHashMap<>();
+        bad.put("com/example/New.class", clazz(65, 0));
+        writeJar(mixedDir, "bad.jar", bad, null);
+        Map<String, byte[]> preview = new LinkedHashMap<>();
+        preview.put("com/example/Preview.class", clazz(61, 0xFFFF));
+        writeJar(previewDir, "preview.jar", preview, null);
+
+        ByteArrayOutputStream out = new ByteArrayOutputStream();
+        ByteArrayOutputStream err = new ByteArrayOutputStream();
+        int code = JdkCompatScan.run(new String[] {"--target", "17", goodDir.toString(), "--json"}, new PrintStream(out, true), new PrintStream(err, true));
+        check(code == 0, "compatible directory should exit 0");
+        check(out.toString().contains("\"allCompatible\": true"), "JSON report should mark compatible directory");
+
+        out.reset();
+        err.reset();
+        code = JdkCompatScan.run(new String[] {"--target=17", mixedDir.toString()}, new PrintStream(out, true), new PrintStream(err, true));
+        check(code == 1, "incompatible jar should exit 1");
+
+        out.reset();
+        err.reset();
+        code = JdkCompatScan.run(new String[] {"--target", "17", previewDir.toString()}, new PrintStream(out, true), new PrintStream(err, true));
+        check(code == 1, "preview jar should fail without flag");
+
+        out.reset();
+        err.reset();
+        code = JdkCompatScan.run(new String[] {"--target", "17", "--allow-preview", previewDir.toString()}, new PrintStream(out, true), new PrintStream(err, true));
+        check(code == 0, "preview jar should pass with allow-preview");
+        check(out.toString().contains("preview bytecode allowed"), "allow-preview note should be printed");
+
+        out.reset();
+        err.reset();
+        code = JdkCompatScan.run(new String[] {"--target", "banana", goodDir.toString()}, new PrintStream(out, true), new PrintStream(err, true));
+        check(code == 2, "invalid target should exit 2");
+
+        out.reset();
+        err.reset();
+        code = JdkCompatScan.run(new String[] {"--target", "17", dir.resolve("missing.jar").toString()}, new PrintStream(out, true), new PrintStream(err, true));
+        check(code == 2, "missing input should exit 2");
     }
 }

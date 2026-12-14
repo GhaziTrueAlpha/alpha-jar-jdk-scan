@@ -17,6 +17,7 @@ public final class JdkCompatScan {
             "Usage: java -cp out dev.alpha.jdk.JdkCompatScan [options] <jar-or-dir>...",
             "Options:",
             "  --target <release>   Target Java feature release (default: current runtime)",
+            "  --allow-preview      Accept preview class files that need --enable-preview",
             "  --json               Emit a JSON report",
             "  -h, --help           Show this help");
 
@@ -42,6 +43,8 @@ public final class JdkCompatScan {
                 return 0;
             } else if (arg.equals("--json")) {
                 json = true;
+            } else if (arg.equals("--allow-preview")) {
+                allowPreview = true;
             } else if (arg.equals("--target")) {
                 if (i + 1 >= args.length) {
                     err.println("error: --target requires a Java feature release");

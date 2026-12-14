@@ -1,18 +1,35 @@
 # JAR JDK Compatibility Scanner
 
-> Platform teams need to know whether a folder of shipped JARs will actually load on their oldest supported JDK before a release. This zero-dependency scanner reads class-file headers, manifest module metadata, preview flags, and multi-release layouts to report the exact Java feature version each archive requires.
+Platform teams need to know whether a folder of shipped JARs will actually load on their oldest supported JDK before a release. This zero-dependency scanner reads class-file headers, manifest module metadata, preview flags, and multi-release layouts to report the exact Java feature version each archive requires.
 
-**Stack:** Java
+**Stack:** Java  
+**Edition:** Public  
+**Maintainer:** Alpha Insiders
 
-**Status:** v0.21.0 development checkpoint (2026-11-12)
+## Features
+- Reads class-file major and minor versions without loading or executing application classes
+- Understands Multi-Release JAR selection, Automatic-Module-Name, and module-info descriptors
+- Flags preview bytecode and corrupt entries with text or JSON reports and CI exit codes
 
-## Recent checkpoints
-- v0.16.0 (2025-06-07): polish Detect preview bytecode and truncated class headers with allow-preview mode implementation notes in...
-- v0.17.0 (2026-09-16): Detect preview bytecode and truncated class headers with allow-preview mode
-- v0.18.0 (2026-09-22): expand Add self-contained JAR fixture tests for compatibility, preview, and corrupt entries implementation...
-- v0.19.0 (2026-10-06): Add self-contained JAR fixture tests for compatibility, preview, and corrupt entries
-- v0.20.0 (2026-11-09): Harden JSON string escaping and add multi-release regression tests
-- v0.21.0 (2026-11-12): capture Finalize allow-preview CLI wiring and end-to-end scanner exit-code tests implementation notes in...
+## Quick start
+```bash
+javac -d out $(find src/main/java -name '*.java') && java -cp out dev.alpha.jdk.JdkCompatScan --target 17 --json libs/
+```
 
-## Next milestone
-- v1.0.0: Finalize allow-preview CLI wiring and end-to-end scanner exit-code tests
+## Project layout
+- `CHANGELOG.md`
+- `LICENSE`
+- `README.md`
+- `VERSION`
+- `docs/DEVLOG.md`
+- `src/main/java/dev/alpha/jdk/ClassVersion.java`
+- `src/main/java/dev/alpha/jdk/JarInspector.java`
+- `src/main/java/dev/alpha/jdk/JdkCompatScan.java`
+- `src/main/java/dev/alpha/jdk/ScanReport.java`
+- `src/test/java/dev/alpha/jdk/JarInspectorTest.java`
+
+## Versioning
+This repository follows a versioned commit timeline: each commit in the history records a concrete milestone, starting from 0.1.0 up to v1.0.0. See `CHANGELOG.md` for the full release timeline.
+
+## License
+MIT © 2026 Alpha Insiders
